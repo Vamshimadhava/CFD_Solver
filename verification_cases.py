@@ -27,6 +27,8 @@ circle centre.
 from dataclasses import dataclass
 
 import numpy as np
+import config as cfg
+
 
 from state import prim_to_cons
 
@@ -89,14 +91,14 @@ def build_cuboid_vertices(spec):
         3. Stack into the solver's vertex layout.
     """
     # raise NotImplementedError("build the cuboidal box mesh")
-    x = np.linespace(0, spec.length, spec.Ni + 1)
+    x = np.linspace(0, spec.length, spec.Ni + 1)
 
-    y0 = -0.5 * spec.traverse_a
-    y1 = 0.5 * spec.traverse_a
+    y0 = -0.5 * spec.transverse_a
+    y1 = 0.5 * spec.transverse_a
     y = np.linspace(y0, y1, spec.Nj + 1)
 
-    z0 = -0.5 * spec.traverse_b
-    z1 = 0.5 * spec.traverse_b
+    z0 = -0.5 * spec.transverse_b
+    z1 = 0.5 * spec.transverse_b
     z = np.linspace(z0, z1, spec.Nk + 1)
 
     X, Y, Z = np.meshgrid(x, y, z, indexing='ij')
@@ -147,7 +149,22 @@ def assign_four_quadrants(xc, spec):
             q_y=1, q_z=0 -> c3 -> label 2
             q_y=1, q_z=1 -> c4 -> label 3
     """
-    raise NotImplementedError("write the quadrant assignment")
+    # raise NotImplementedError("write the quadrant assignment")
+    y = xc[..., 1] # y-coordinates of cell centers
+    z = xc[..., 2] # z-coordinates of cell centers
+
+    if spec.geometry_kind != 'cuboid':
+        raise NotImplementedError("quadrant assignment for non-cuboid geometries not implemented")
+
+
+    # Determine quadrant indices
+    q_y = (y > 0).astype(int)
+    q_z = (z > 0).astype(int)
+
+    # Assign compartment labels
+    labels = q_y * 2 + q_z
+
+    return labels
 
 
 def initialise_four_compartment_state(geo, spec):

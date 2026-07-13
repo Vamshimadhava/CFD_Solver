@@ -158,11 +158,11 @@ def assign_four_quadrants(xc, spec):
 
 
     # Determine quadrant indices
-    q_y = (y > 0).astype(int)
-    q_z = (z > 0).astype(int)
+    q_y = y >= 0
+    q_z = z >= 0 
 
     # Assign compartment labels
-    labels = q_y * 2 + q_z
+    labels = q_y.astype(np.int64) * 2 + q_z.astype(np.int64)
 
     return labels
 
@@ -183,8 +183,37 @@ def initialise_four_compartment_state(geo, spec):
         5. Insert into Q[:, 1:-1, 1:-1, 1:-1].
         6. Fill ghost cells using fill_no_slip_adiabatic_ghosts(...).
     """
-    _ = prim_to_cons
-    raise NotImplementedError("write the four-compartment initial condition")
+    Ni, Nj, Nk = spec.Ni, spec.Nj, spec.Nk
+    if geo["xc"].shape[:3] != (Ni, Nj, Nk):
+        raise ValueError(
+            f"geo['xc'] shape {geo['xc'].shape[:3]} does not match "
+            f"spec shape {(Ni, Nj, Nk)}"
+        )
+
+    labels = assign_four_quadrants(geo['xc'], spec)
+    if labels.shape != (Ni, Nj, Nk):
+        raise ValueError(f"labels shape {labels.shape} does not match {(Ni, Nj, Nk)}")
+
+    states = np.array(
+        [
+            [c.rho, c.u, c.v, c.w, c.p]
+            for c in spec.compartments
+        ],
+        dtype=np.float64,
+    )
+    if states.shape != (4, 5):
+        raise ValueError("spec.compartments must contain exactly four states")
+
+    prim = states[labels]
+    rho = prim[..., 0]
+    u = prim[..., 1]
+    v = prim[..., 2]
+    w = prim[..., 3]
+    p = prim[..., 4]
+
+    Q = np.zeros((5, Ni + 2, Nj + 2, Nk + 2), dtype=np.float64)
+    Q[:, 1:-1, 1:-1, 1:-1] = prim_to_cons(rho, u, v, w, p)
+    return Q
 
 
 def fill_no_slip_adiabatic_ghosts(Q, geo, spec):

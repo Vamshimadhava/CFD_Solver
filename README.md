@@ -4,6 +4,21 @@ This repository is the software reference model and future hardware driver for a
 
 The current Python codebase is a NumPy-based structured-grid compressible solver that serves as the host-side golden model. The long-term hardware target is not a general-purpose CPU. It is an application-specific, phase-locked streaming tile engine with a small RISC-V control core, wide FP64 datapaths, and large banked on-chip SRAM.
 
+## What Is Happening
+
+You are not building a full CPU first. You are building a small, deterministic accelerator slice and proving that it can reproduce a known NumPy stencil result cycle by cycle.
+
+The workflow is:
+
+1. NumPy creates a tiny structured field.
+2. The host flattens each cell neighborhood into a packet.
+3. Cocotb sends those packets into the RTL one cycle at a time.
+4. The RTL returns a fixed-latency result.
+5. Cocotb compares the RTL output to the NumPy golden model.
+6. Once that is stable, the same style of scheduling grows into RK3 supersteps, halo exchange, and BSP orchestration.
+
+The point of this first stage is not speed alone. The point is to prove deterministic timing, correct data movement, and a host-managed cycle budget before the design gets larger.
+
 ## Core Goal
 
 Prove that a structured-grid LES solver can run as a fully deterministic, cycle-counted pipeline with no DRAM.
@@ -107,6 +122,79 @@ result = (east - west) + (north - south) + (top - bottom)
 ```
 
 The purpose of this kernel is not to model the full LES update yet. It is to prove the deterministic streaming path, pipeline fill/drain timing, and NumPy-to-RTL cycle accounting on a structured-grid stencil.
+
+### Formal Packet Contract
+
+#### 1. Field order
+
+Each packet carries one scalar cell value and its six direct neighbors in this exact order:
+
+1. `center`
+2. `east`
+3. `west`
+4. `north`
+5. `south`
+6. `top`
+7. `bottom`
+
+#### 2. Bit layout
+
+For the first prototype, every field is a 64-bit IEEE-754 floating-point value.
+
+- Total packet width: 7 x 64 = 448 bits
+- Encoding: raw `fp64` bit pattern, no compression, no packing tricks
+- Host side: NumPy `float64`
+- RTL side: `logic [63:0]` per lane
+
+#### 3. Handshake timing
+
+The contract uses a standard streaming handshake:
+
+- `in_valid` means the packet on the input lanes is meaningful.
+- `in_ready` means the RTL can accept a new packet on that cycle.
+- `out_valid` means a valid result is present at the output.
+- `out_ready` means the consumer can accept the result.
+
+For the prototype, the target behavior is:
+
+- one packet accepted per cycle when `in_valid && in_ready`
+- fixed pipeline latency after input acceptance
+- deterministic output order matching input order
+- no dynamic stalls in the ideal case
+
+#### 4. Expected latency
+
+The initial RTL stub uses a fixed pipeline depth parameter:
+
+- `PIPE_DEPTH = 4`
+
+So the first output should appear after the pipeline fill period, then continue one per cycle if the input stream stays valid and the output remains ready.
+
+In the testbench, total cycles are measured explicitly so we can verify:
+
+$$
+	ext{Total Cycles} = \text{number of packets} + \text{pipeline depth} - 1
+$$
+
+#### 5. Mapping to the NumPy reference
+
+The NumPy reference field is a 3D scalar array. For each cell, the host builds a packet from the local neighborhood:
+
+- `center = field[i, j, k]`
+- `east = field[i+1, j, k]` with boundary clamping at the edge
+- `west = field[i-1, j, k]` with boundary clamping
+- `north = field[i, j+1, k]` with boundary clamping
+- `south = field[i, j-1, k]` with boundary clamping
+- `top = field[i, j, k+1]` with boundary clamping
+- `bottom = field[i, j, k-1]` with boundary clamping
+
+The first golden operation is:
+
+```text
+result = (east - west) + (north - south) + (top - bottom)
+```
+
+That is a simple centered stencil sanity check. It is not the final LES kernel; it is the first proof that the hardware path and the NumPy path agree.
 
 ## Project Phases
 

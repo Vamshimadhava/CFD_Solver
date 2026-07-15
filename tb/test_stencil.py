@@ -49,9 +49,16 @@ def pack_stencil_stream(field: np.ndarray):
 def numpy_reference_step(field: np.ndarray) -> np.ndarray:
     """Golden model for the first derivative kernel."""
     result = np.zeros_like(field, dtype=np.float64)
-    result += np.roll(field, -1, axis=0) - np.roll(field, 1, axis=0)
-    result += np.roll(field, -1, axis=1) - np.roll(field, 1, axis=1)
-    result += np.roll(field, -1, axis=2) - np.roll(field, 1, axis=2)
+    for i in range(field.shape[0]):
+        for j in range(field.shape[1]):
+            for k in range(field.shape[2]):
+                east = field[min(i + 1, field.shape[0] - 1), j, k]
+                west = field[max(i - 1, 0), j, k]
+                north = field[i, min(j + 1, field.shape[1] - 1), k]
+                south = field[i, max(j - 1, 0), k]
+                top = field[i, j, min(k + 1, field.shape[2] - 1)]
+                bottom = field[i, j, max(k - 1, 0)]
+                result[i, j, k] = (east - west) + (north - south) + (top - bottom)
     return result
 
 

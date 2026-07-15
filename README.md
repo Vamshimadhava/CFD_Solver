@@ -88,6 +88,26 @@ Why this stack:
 
 The primary proof point is throughput under fixed latency, not just functional correctness.
 
+## First RTL Contract
+
+The first prototype uses a single-scalar stencil packet per cell:
+
+- `center`
+- `east`
+- `west`
+- `north`
+- `south`
+- `top`
+- `bottom`
+
+The first golden operation is a centered six-neighbor derivative on a scalar field:
+
+```text
+result = (east - west) + (north - south) + (top - bottom)
+```
+
+The purpose of this kernel is not to model the full LES update yet. It is to prove the deterministic streaming path, pipeline fill/drain timing, and NumPy-to-RTL cycle accounting on a structured-grid stencil.
+
 ## Project Phases
 
 ### Phase 1

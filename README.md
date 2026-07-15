@@ -204,6 +204,7 @@ That is a simple centered stencil sanity check. It is not the final LES kernel; 
 - Stub the SystemVerilog datapath
 - Stub the Cocotb testbench
 - Establish the NumPy golden reference
+- Add a simple superstep controller that can mark compute, exchange, and barrier phases by cycle count
 
 ### Phase 2
 

@@ -66,6 +66,7 @@ def numpy_reference_step(field: np.ndarray) -> np.ndarray:
 async def test_stencil_pipeline(dut):
     """Smoke test for the phase-locked streaming tile engine."""
     cocotb.start_soon(Clock(dut.clk, 10, units="ns").start())
+    latency = 4
 
     dut.rst_n.value = 0
     dut.in_valid.value = 0
@@ -81,30 +82,37 @@ async def test_stencil_pipeline(dut):
     ]
     expected = numpy_reference_step(field).reshape(-1).view(np.uint64)
 
-    out_idx = 0
+    issued = 0
+    observed = 0
     total_cycles = 0
+    flight = []
 
     for packet in packets:
         for field_name, value in zip(STENCIL_FIELDS, packet):
             getattr(dut, field_name).value = value
         dut.in_valid.value = 1
+        flight.append(expected[issued])
+        issued += 1
 
         await RisingEdge(dut.clk)
         total_cycles += 1
 
         if int(dut.out_valid.value):
-            assert int(dut.result.value) == int(expected[out_idx])
-            out_idx += 1
+            assert flight, "output arrived before any packet could be queued"
+            assert int(dut.result.value) == int(flight.pop(0))
+            observed += 1
 
     dut.in_valid.value = 0
-    pipe_depth = 4
-    for _ in range(pipe_depth - 1):
+    for _ in range(latency - 1):
         await RisingEdge(dut.clk)
         total_cycles += 1
         if int(dut.out_valid.value):
-            assert int(dut.result.value) == int(expected[out_idx])
-            out_idx += 1
+            assert flight, "output arrived during drain with empty flight queue"
+            assert int(dut.result.value) == int(flight.pop(0))
+            observed += 1
 
-    assert out_idx == expected.size
-    assert total_cycles == len(packets) + pipe_depth - 1
+    assert issued == expected.size
+    assert observed == expected.size
+    assert not flight
+    assert total_cycles == len(packets) + latency - 1
     assert int(dut.out_valid.value) in (0, 1)

@@ -7,6 +7,10 @@ from cocotb.triggers import RisingEdge
 STENCIL_FIELDS = ("center", "east", "west", "north", "south", "top", "bottom")
 
 
+def _fp64_to_u64(value: np.float64) -> int:
+    return int(np.asarray(value, dtype=np.float64).view(np.uint64))
+
+
 def build_dummy_mesh(ni: int, nj: int, nk: int) -> np.ndarray:
     """Create a deterministic FP64 test field for the first prototype."""
     x = np.linspace(0.0, 1.0, ni, dtype=np.float64)
@@ -64,13 +68,35 @@ async def test_stencil_pipeline(dut):
     dut.rst_n.value = 1
 
     field = build_dummy_mesh(4, 4, 4)
-    packets = pack_stencil_stream(field)
-    reference = numpy_reference_step(field)
+    packets = [
+        tuple(_fp64_to_u64(packet[field_name]) for field_name in STENCIL_FIELDS)
+        for packet in pack_stencil_stream(field)
+    ]
+    expected = numpy_reference_step(field).reshape(-1).view(np.uint64)
 
-    # TODO: Drive packets into the RTL and compare each output against reference.
-    # The first full implementation should also record exact cycle count here.
-    for _ in range(8):
+    out_idx = 0
+    total_cycles = 0
+
+    for packet in packets:
+        for field_name, value in zip(STENCIL_FIELDS, packet):
+            getattr(dut, field_name).value = value
+        dut.in_valid.value = 1
+
         await RisingEdge(dut.clk)
+        total_cycles += 1
 
+        if int(dut.out_valid.value):
+            assert int(dut.result.value) == int(expected[out_idx])
+            out_idx += 1
+
+    dut.in_valid.value = 0
+    for _ in range(4):
+        await RisingEdge(dut.clk)
+        total_cycles += 1
+        if int(dut.out_valid.value):
+            assert int(dut.result.value) == int(expected[out_idx])
+            out_idx += 1
+
+    assert out_idx == expected.size
+    assert total_cycles == len(packets) + 4
     assert int(dut.out_valid.value) in (0, 1)
-    assert reference.shape == field.shape

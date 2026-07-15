@@ -90,7 +90,8 @@ async def test_stencil_pipeline(dut):
             out_idx += 1
 
     dut.in_valid.value = 0
-    for _ in range(4):
+    pipe_depth = 4
+    for _ in range(pipe_depth - 1):
         await RisingEdge(dut.clk)
         total_cycles += 1
         if int(dut.out_valid.value):
@@ -98,5 +99,5 @@ async def test_stencil_pipeline(dut):
             out_idx += 1
 
     assert out_idx == expected.size
-    assert total_cycles == len(packets) + 4
+    assert total_cycles == len(packets) + pipe_depth - 1
     assert int(dut.out_valid.value) in (0, 1)

@@ -73,14 +73,14 @@ B           = 0.2                         # Semi-span [m]  (2 chord lengths — 
 CAP_FRAC    = 0.95                          # Ellipse cap fraction
 C_TIP_RATIO = 0.2                         # Tip chord / root chord (was 0.1 — near-rect to avoid tip collapse)
 
-NI          = 256                           # Circumferential cells  
-NJ          = 64                           # Radial cells           (was 64)
-NK_WING     = 64                           # Spanwise cells over wing  (was 64 — 2.5D slab)
-NK_WAKE     = 24                            # Spanwise wake cells       
+NI          = 128                           # Circumferential cells  
+NJ          = 32                           # Radial cells           (was 64)
+NK_WING     = 32                           # Spanwise cells over wing  (was 64 — 2.5D slab)
+NK_WAKE     = 16                            # Spanwise wake cells       
 NK          = NK_WING + NK_WAKE             # Total spanwise cells 
 
-R_FAR       = 20.0                          # Far-field radius [chords]
-WAKE_EXTENT = 2.0                           # Wake domain extent past tip [chords]  (was 10.0)
+R_FAR       = 10.0                          # Far-field radius [chords]
+WAKE_EXTENT = 10.0                           # Wake domain extent past tip [chords]  (was 10.0)
 NORMAL_BLEND_FRAC = 0.02                    # Near-wall normal extrusion thickness / R_FAR
 WAKE_BLEND_CELLS = 2                        # Wake cells to morph tip to axis ring   (was 12)
 

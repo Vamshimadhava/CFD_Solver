@@ -19,6 +19,7 @@ from geometry import compute_geometry, run_geometry_checks
 from state import init_freestream
 from boundary import fill_all_ghosts
 from timestepper import compute_dt, rk3_step
+from jfnk import jfnk_step
 from cfd_io import print_step_info, save_vtk, save_checkpoint, load_checkpoint
 from aero import (aerodynamic_coefficients, append_history_csv,
                   reference_area, save_cp_slices)
@@ -118,8 +119,11 @@ def main():
                 print(f"[warning] dt is non-positive ({dt:.3e}s). Terminating loop.")
                 break
                 
-            # 3b. Advance one full RK3 timestep (includes filling ghost cells)
-            Q_new = rk3_step(Q, dt, geo, cfg.NK_WING)
+            # 3b. Advance one full timestep (includes filling ghost cells)
+            if cfg.TIME_INTEGRATION_METHOD == "JFNK":
+                Q_new = jfnk_step(Q, dt, geo, cfg.NK_WING)
+            else:
+                Q_new = rk3_step(Q, dt, geo, cfg.NK_WING)
             Q = Q_new
             
             # Update time and step count

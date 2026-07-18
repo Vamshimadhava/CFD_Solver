@@ -114,6 +114,14 @@ Y_PLUS_MATCH = 11.25                        # Switch viscous sublayer <-> log-la
 # 6. TIME INTEGRATION
 # =====================================================================
 
+TIME_INTEGRATION_METHOD = "RK3"             # Options: "RK3", "JFNK"
+THETA_IMPLICIT          = 1.0               # Implicit parameter: 1.0 (Backward Euler), 0.5 (Crank-Nicolson)
+NEWTON_MAX_ITER         = 10                # Max Newton iterations per timestep
+NEWTON_TOL              = 1e-5              # Relative Newton convergence tolerance
+GMRES_MAX_ITER          = 30                # Max GMRES (Krylov) iterations per Newton step
+GMRES_TOL               = 1e-3              # GMRES convergence tolerance relative to Newton residual
+PRECONDITIONER_TYPE     = "diagonal"        # Options: "none", "diagonal", "ilu"
+
 CFL             = 0.5                       # Global CFL for RK3 + LES
 T_START         = 0.0                       # Simulation start time [s]
 N_FLOW_THROUGH  = 5                         # Flow-through times to run  (was 5)

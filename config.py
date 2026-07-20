@@ -32,9 +32,9 @@ ALPHA_DEG   = 2.0                           # Angle of attack [degrees]
 ALPHA       = math.radians(ALPHA_DEG)       # Angle of attack [radians]
 
 # Standard sea-level ISA values  (SI units throughout)
-T_INF       = 216.7                        # Freestream static temperature [K]
-P_INF       = 3000.0                   # Freestream static pressure [Pa]
-RHO_INF     = 0.0487                      # Freestream density [kg/m^3]
+T_INF       = 288.15                       # Freestream static temperature [K] (15 C)
+P_INF       = 101325.0                     # Freestream static pressure [Pa] (1 atm)
+RHO_INF     = 1.225                        # Freestream density [kg/m^3]
 
 # Thermodynamic constants
 GAMMA       = 1.4                           # Ratio of specific heats for air

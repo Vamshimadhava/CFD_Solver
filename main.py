@@ -73,12 +73,12 @@ def main():
     # 2. INITIALIZATION OR RESTART
     # -------------------------------------------------------------------------
     # Check if we should restart from a checkpoint
-    # checkpoint_path = None
+    checkpoint_path = None
     # Example: checkpoint_path = os.path.join(cfg.OUTPUT_DIR, "checkpoint_000500.npz")
-    checkpoint_path = os.path.join(
-    cfg.OUTPUT_DIR,
-    "checkpoint_072427.npz"
-    )
+    # checkpoint_path = os.path.join(
+    # cfg.OUTPUT_DIR,
+    # "checkpoint_072427.npz"
+    # )
     if checkpoint_path and os.path.exists(checkpoint_path):
         print(f"\n[restart] Loading checkpoint: {checkpoint_path}")
         Q, t, step = load_checkpoint(checkpoint_path)

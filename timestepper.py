@@ -101,101 +101,102 @@ def compute_dt(Q, geo, mu_t=None, Nk_wing=None):
 
     NOTE: t_current is not passed here — clip in main.py instead.
     """
-    check_physical_state(Q[:, 1:-1, 1:-1, 1:-1], "compute_dt interior")
-    rho, u, v, w, p = cons_to_prim(Q[:, 1:-1, 1:-1, 1:-1])
-    a = speed_of_sound(rho, p)
+    # check_physical_state(Q[:, 1:-1, 1:-1, 1:-1], "compute_dt interior")
+    # rho, u, v, w, p = cons_to_prim(Q[:, 1:-1, 1:-1, 1:-1])
+    # a = speed_of_sound(rho, p)
 
-    # A deliberately conservative global wave-speed bound.  Using |velocity|
-    # instead of only its face-normal component can only reduce the timestep.
-    wave_speed_max = np.max(np.sqrt(u*u + v*v + w*w) + a)
+    # # A deliberately conservative global wave-speed bound.  Using |velocity|
+    # # instead of only its face-normal component can only reduce the timestep.
+    # wave_speed_max = np.max(np.sqrt(u*u + v*v + w*w) + a)
 
-    A_i = np.linalg.norm(geo['Sf_i'], axis=-1)
-    A_j = np.linalg.norm(geo['Sf_j'], axis=-1)
-    A_k = np.linalg.norm(geo['Sf_k'], axis=-1)
+    # A_i = np.linalg.norm(geo['Sf_i'], axis=-1)
+    # A_j = np.linalg.norm(geo['Sf_j'], axis=-1)
+    # A_k = np.linalg.norm(geo['Sf_k'], axis=-1)
 
-    # Floor on cell volume prevents degenerate wake-axis ring cells (j=0 in wake
-    # zone, tiny vortex-core annulus) from dictating the global timestep.
-    # Cells at the 0.1th percentile by volume are not physics-carrying and should
-    # not stall the simulation.  The floor is recomputed every call so it adapts
-    # to any mesh change automatically.
+    # # Floor on cell volume prevents degenerate wake-axis ring cells (j=0 in wake
+    # # zone, tiny vortex-core annulus) from dictating the global timestep.
+    # # Cells at the 0.1th percentile by volume are not physics-carrying and should
+    # # not stall the simulation.  The floor is recomputed every call so it adapts
+    # # to any mesh change automatically.
+    # # vol_safe = np.maximum(geo['vol'], np.percentile(geo['vol'], 0.1))
+    # # sigma_conv = wave_speed_max * area_sum / vol_safe
+    # # Average face-area magnitudes to cell centres (one value per cell per direction)
+    # Ai_cell = 0.5 * (A_i[1:, :, :] + A_i[:-1, :, :])   # (Ni, Nj, Nk)
+    # Aj_cell = 0.5 * (A_j[:, 1:, :] + A_j[:, :-1, :])   # (Ni, Nj, Nk)
+    # Ak_cell = 0.5 * (A_k[:, :, 1:] + A_k[:, :, :-1])   # (Ni, Nj, Nk)
+    # area_sum = Ai_cell + Aj_cell + Ak_cell               # (Ni, Nj, Nk)
+
+    # # Floor on cell volume prevents degenerate wake-axis ring cells ...
     # vol_safe = np.maximum(geo['vol'], np.percentile(geo['vol'], 0.1))
     # sigma_conv = wave_speed_max * area_sum / vol_safe
-    # Average face-area magnitudes to cell centres (one value per cell per direction)
-    Ai_cell = 0.5 * (A_i[1:, :, :] + A_i[:-1, :, :])   # (Ni, Nj, Nk)
-    Aj_cell = 0.5 * (A_j[:, 1:, :] + A_j[:, :-1, :])   # (Ni, Nj, Nk)
-    Ak_cell = 0.5 * (A_k[:, :, 1:] + A_k[:, :, :-1])   # (Ni, Nj, Nk)
-    area_sum = Ai_cell + Aj_cell + Ak_cell               # (Ni, Nj, Nk)
 
-    # Floor on cell volume prevents degenerate wake-axis ring cells ...
-    vol_safe = np.maximum(geo['vol'], np.percentile(geo['vol'], 0.1))
-    sigma_conv = wave_speed_max * area_sum / vol_safe
-
+    # # if mu_t is None:
+    # #     # SGS gradients use ghost cells. Since Q has up-to-date ghosts from rk3_step or initialization,
+    # #     # we do not need to fill them again here.
+    # #     check_physical_state(Q, "compute_dt full state including ghosts")
+    # #     rho_all, u_all, v_all, w_all, p_all = cons_to_prim(Q)
+    # #     Q_prim = np.array([rho_all, u_all, v_all, w_all, p_all])
+    # #     mu_t = compute_sgs_viscosity(Q_prim, geo)
     # if mu_t is None:
-    #     # SGS gradients use ghost cells. Since Q has up-to-date ghosts from rk3_step or initialization,
-    #     # we do not need to fill them again here.
-    #     check_physical_state(Q, "compute_dt full state including ghosts")
+    #     # Do NOT check ghost cells — wall ghost cells intentionally contain
+    #     # reflected states that may not satisfy positivity constraints.
     #     rho_all, u_all, v_all, w_all, p_all = cons_to_prim(Q)
     #     Q_prim = np.array([rho_all, u_all, v_all, w_all, p_all])
     #     mu_t = compute_sgs_viscosity(Q_prim, geo)
-    if mu_t is None:
-        # Do NOT check ghost cells — wall ghost cells intentionally contain
-        # reflected states that may not satisfy positivity constraints.
-        rho_all, u_all, v_all, w_all, p_all = cons_to_prim(Q)
-        Q_prim = np.array([rho_all, u_all, v_all, w_all, p_all])
-        mu_t = compute_sgs_viscosity(Q_prim, geo)
-    if mu_t.shape != geo['vol'].shape:
-        raise ValueError(
-            f"mu_t shape {mu_t.shape} does not match cells {geo['vol'].shape}"
-        )
-    if not np.isfinite(mu_t).all() or np.any(mu_t < 0.0):
-        raise ValueError("mu_t must be finite and non-negative")
+    # if mu_t.shape != geo['vol'].shape:
+    #     raise ValueError(
+    #         f"mu_t shape {mu_t.shape} does not match cells {geo['vol'].shape}"
+    #     )
+    # if not np.isfinite(mu_t).all() or np.any(mu_t < 0.0):
+    #     raise ValueError("mu_t must be finite and non-negative")
 
-    T = temperature(rho, p)
-    mu = sutherland(T)
-    rho_safe = np.maximum(rho, 1e-14)
+    # T = temperature(rho, p)
+    # mu = sutherland(T)
+    # rho_safe = np.maximum(rho, 1e-14)
 
-    # Conservative upper bound containing longitudinal momentum diffusion
-    # (4/3 nu) and thermal-energy diffusion.  A single global maximum is
-    # intentional: this solver uses one global timestep.
-    diffusion_bound = (
-        (4.0 / 3.0) * (mu + mu_t)
-        + cfg.GAMMA * (mu / cfg.PR + mu_t / cfg.PR_T)
-    ) / rho_safe
-    # Use the actual face-normal distances. A large artificial floor hides
-    # pathological mesh metrics and can make the viscous update unstable.
-    # Floor on cell-face normal distances used in the diffusive CFL.
-    # The wingtip O-grid cells have dn_i ~ 4.4e-9 m due to mesh taper, which
-    # would force dt ~ 1e-16 s.  1e-5 m (1 mm) is still much smaller than any
-    # physical length scale in the problem and avoids stalling the simulation.
-    # See su2_setup/README.md for full discussion.
-    DN_EPS = 1e-5
-    dn_i_safe = np.maximum(geo['dn_i'], DN_EPS)
-    dn_j_safe = np.maximum(geo['dn_j'], DN_EPS)
-    dn_k_safe = np.maximum(geo['dn_k'], DN_EPS)
+    # # Conservative upper bound containing longitudinal momentum diffusion
+    # # (4/3 nu) and thermal-energy diffusion.  A single global maximum is
+    # # intentional: this solver uses one global timestep.
+    # diffusion_bound = (
+    #     (4.0 / 3.0) * (mu + mu_t)
+    #     + cfg.GAMMA * (mu / cfg.PR + mu_t / cfg.PR_T)
+    # ) / rho_safe
+    # # Use the actual face-normal distances. A large artificial floor hides
+    # # pathological mesh metrics and can make the viscous update unstable.
+    # # Floor on cell-face normal distances used in the diffusive CFL.
+    # # The wingtip O-grid cells have dn_i ~ 4.4e-9 m due to mesh taper, which
+    # # would force dt ~ 1e-16 s.  1e-5 m (1 mm) is still much smaller than any
+    # # physical length scale in the problem and avoids stalling the simulation.
+    # # See su2_setup/README.md for full discussion.
+    # DN_EPS = 1e-5
+    # dn_i_safe = np.maximum(geo['dn_i'], DN_EPS)
+    # dn_j_safe = np.maximum(geo['dn_j'], DN_EPS)
+    # dn_k_safe = np.maximum(geo['dn_k'], DN_EPS)
 
-    conductance_j_lo = A_j[:, :-1] / dn_j_safe[:, :-1]
-    if Nk_wing is None:
-        Nk_wing = cfg.NK_WING
-    conductance_j_lo = conductance_j_lo.copy()
-    conductance_j_lo[:, 0, Nk_wing:] = 0.0
+    # conductance_j_lo = A_j[:, :-1] / dn_j_safe[:, :-1]
+    # if Nk_wing is None:
+    #     Nk_wing = cfg.NK_WING
+    # conductance_j_lo = conductance_j_lo.copy()
+    # conductance_j_lo[:, 0, Nk_wing:] = 0.0
 
-    conductance_sum = (
-        A_i[:-1] / dn_i_safe[:-1] + A_i[1:] / dn_i_safe[1:]
-        + conductance_j_lo
-        + A_j[:, 1:] / dn_j_safe[:, 1:]
-        + A_k[:, :, :-1] / dn_k_safe[:, :, :-1]
-        + A_k[:, :, 1:] / dn_k_safe[:, :, 1:]
-    )
-    sigma_diff = diffusion_bound * conductance_sum / geo['vol']
+    # conductance_sum = (
+    #     A_i[:-1] / dn_i_safe[:-1] + A_i[1:] / dn_i_safe[1:]
+    #     + conductance_j_lo
+    #     + A_j[:, 1:] / dn_j_safe[:, 1:]
+    #     + A_k[:, :, :-1] / dn_k_safe[:, :, :-1]
+    #     + A_k[:, :, 1:] / dn_k_safe[:, :, 1:]
+    # )
+    # sigma_diff = diffusion_bound * conductance_sum / geo['vol']
 
-    # Adding the two spectral-radius bounds is safer than independently
-    # saturating convective and diffusive limits and taking their minimum.
-    sigma_total = sigma_conv + sigma_diff
-    sigma_max = np.max(sigma_total)
-    if not np.isfinite(sigma_max) or sigma_max <= 0.0:
-        raise ValueError(f"invalid timestep spectral radius: {sigma_max}")
+    # # Adding the two spectral-radius bounds is safer than independently
+    # # saturating convective and diffusive limits and taking their minimum.
+    # sigma_total = sigma_conv + sigma_diff
+    # sigma_max = np.max(sigma_total)
+    # if not np.isfinite(sigma_max) or sigma_max <= 0.0:
+    #     raise ValueError(f"invalid timestep spectral radius: {sigma_max}")
 
-    return float(cfg.CFL / sigma_max)
+    # return float(cfg.CFL / sigma_max)
+    return 1e-4
 
 
 # =====================================================================

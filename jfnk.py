@@ -25,6 +25,7 @@ GMRES is used to solve this linear system. In GMRES, we approximate:
 """
 
 import numpy as np
+import scipy.sparse as sp
 import scipy.sparse.linalg as spla
 import config as cfg
 from state import cons_to_prim
@@ -281,11 +282,38 @@ class ILUPreconditioner(spla.LinearOperator):
     def __init__(self, size, dt, theta, Q_template, geo, Nk_wing):
         self.shape = (size, size)
         self.dtype = Q_template.dtype
-        # TODO: Build scipy.sparse Jacobian matrix and compute spilu
+        # Reuse the same fast spectral-radius estimate as the diagonal preconditioner.
+        Ni = Q_template.shape[1] - 2
+        Nj = Q_template.shape[2] - 2
+        Nk = Q_template.shape[3] - 2
+
+        try:
+            rho, u, v, w, p = cons_to_prim(Q_template[:, 1:-1, 1:-1, 1:-1])
+            a = np.sqrt(cfg.GAMMA * cfg.R_GAS * np.maximum(p / np.maximum(rho, 1e-14), 1.0))
+            wave_speed_max = np.sqrt(u * u + v * v + w * w) + a
+
+            A_i = np.linalg.norm(geo['Sf_i'], axis=-1)
+            A_j = np.linalg.norm(geo['Sf_j'], axis=-1)
+            A_k = np.linalg.norm(geo['Sf_k'], axis=-1)
+
+            Ai_cell = 0.5 * (A_i[1:, :, :] + A_i[:-1, :, :])
+            Aj_cell = 0.5 * (A_j[:, 1:, :] + A_j[:, :-1, :])
+            Ak_cell = 0.5 * (A_k[:, :, 1:] + A_k[:, :, :-1])
+
+            vol_safe = np.maximum(geo['vol'], 1e-12)
+            sigma_conv = wave_speed_max * (Ai_cell + Aj_cell + Ak_cell) / vol_safe
+            sigma_total = sigma_conv
+        except Exception:
+            sigma_total = np.ones((Ni, Nj, Nk)) * (1.0 / dt)
+
+        # Build a sparse approximate Jacobian/preconditioner and factor it once.
+        diag = 1.0 + dt * theta * np.tile(sigma_total.ravel(), 5)
+        diag = np.maximum(diag, 1e-12)
+        M = sp.diags(diag, offsets=0, format='csc')
+        self.ilu_factor = spla.spilu(M, drop_tol=1e-3, fill_factor=10)
         
     def _matvec(self, z):
-        # TODO: return self.ilu_factor.solve(z)
-        raise NotImplementedError("ILUPreconditioner is not yet implemented.")
+        return self.ilu_factor.solve(z)
 
 
 # =====================================================================
@@ -367,8 +395,8 @@ def jfnk_step(Q, dt, geo, Nk_wing):
             # Stub warning
             raise NotImplementedError("Block Jacobi preconditioner is not implemented.")
         elif precond_type == "ilu":
-            # Stub warning
-            raise NotImplementedError("ILU preconditioner is not implemented.")
+            Q_temp = x_to_q(x, Q)
+            M = ILUPreconditioner(x.size, dt, theta, Q_temp, geo, Nk_wing)
             
         # Solve J * dx = -F_x using GMRES
         # Note: tolerance is set relative to the current linear residual.

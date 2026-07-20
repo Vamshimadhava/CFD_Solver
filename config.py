@@ -74,8 +74,8 @@ CAP_FRAC    = 0.95                          # Ellipse cap fraction
 C_TIP_RATIO = 0.2                         # Tip chord / root chord (was 0.1 — near-rect to avoid tip collapse)
 
 NI          = 128                           # Circumferential cells  
-NJ          = 32                           # Radial cells           (was 64)
-NK_WING     = 32                           # Spanwise cells over wing  (was 64 — 2.5D slab)
+NJ          = 64                           # Radial cells           (was 64)
+NK_WING     = 64                           # Spanwise cells over wing  (was 64 — 2.5D slab)
 NK_WAKE     = 16                            # Spanwise wake cells       
 NK          = NK_WING + NK_WAKE             # Total spanwise cells 
 
